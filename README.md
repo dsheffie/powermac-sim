@@ -34,3 +34,17 @@ It needs clang++-16, Boost program_options/serialization and capstone.
 
 Apple's ROMs and system software are not included.  `--hd` writes the image
 in place: use a copy.
+
+## Acknowledgments
+
+- **DingusPPC** (The DingusPPC Development Team,
+  <https://github.com/dingusdev/dingusppc>): most of this board is a port of
+  their models. Their reverse engineering of the Power Macintosh hardware is
+  what makes it boot.
+- **MAME** (<https://github.com/mamedev/mame>): `mac_53c94` follows
+  Olivier Galibert's `ncr53c90.cpp`. R. Belmont's Apple device models were
+  a cross-reference.
+- **bitsavers.org** (Al Kossow): the 3dfx SST-1 documents behind `mac_sst1`
+  and `sst1ref`, among many other scanned manuals.
+
+`THIRD_PARTY.md` lists exactly which files derive from what.
