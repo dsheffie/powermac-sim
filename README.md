@@ -1,0 +1,36 @@
+# powermac-sim
+
+The Power Macintosh platform for [somerset](https://github.com/dsheffie/somerset)'s
+PowerPC ISS: the 8600's board (Bandit/Grand Central, Cuda/ADB, ESCC, 53C94 and
+MESH SCSI, SWIM3, MACE, AWACS sound, the Control video and its RAMDAC, the
+timebase and decrementer) and an optional 3dfx SST-1 card.  `ppc_iss --mac`
+boots an Old World ROM on it; the Kansas SoC's testbench and ARM host program
+link the same models behind the RTL.
+
+**License: GPL-3.0-or-later**, because most of the board is derived from
+DingusPPC.  See `THIRD_PARTY.md` for which files are derived and which are
+BSD-3-Clause.  somerset (the core RTL, its ISS and checker) is separate and
+BSD-3-Clause.
+
+## Build
+
+```sh
+git clone https://github.com/dsheffie/somerset      # sibling checkout (SOM=)
+git clone --recursive https://github.com/dsheffie/powermac-sim
+make -C powermac-sim                               # -> powermac-sim/ppc_iss
+```
+
+The Makefile builds somerset's ISS sources from `$(SOM)` (default
+`../somerset`) with somerset's `iss_flags.mk`, and its softfloat submodule.
+It needs clang++-16, Boost program_options/serialization and capstone.
+
+## Run
+
+```sh
+./ppc_iss --mac pm8600.rom --hd disk.img          # Mac OS 7.5.3 - 8.x
+./ppc_iss --mac pm8600.rom --cdr cd.iso            # boot a CD
+./ppc_iss --help                                   # the --mac options
+```
+
+Apple's ROMs and system software are not included.  `--hd` writes the image
+in place: use a copy.

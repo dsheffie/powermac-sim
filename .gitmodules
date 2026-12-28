@@ -1,0 +1,3 @@
+[submodule "sst1ref"]
+	path = sst1ref
+	url = https://github.com/dsheffie/sst1ref
