@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (c) 2026 David Sheffield
 """streamcmp.py A B [MAX]: compare two {pc, insn} trace streams (FIFOs) chunk by
 chunk without storing them; on the first difference print the record index
 and context from both sides, then exit (the writers get SIGPIPE)."""

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (c) 2026 David Sheffield
 # powermac-sim: the Power Macintosh platform for somerset's ISS.
 #   make            -> ppc_iss, somerset's ISS with the Mac board (--mac)
 # SOM is a somerset checkout (default: a sibling); its ISS sources are built

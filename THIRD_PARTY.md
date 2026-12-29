@@ -33,7 +33,11 @@ rewritten), by a license-provenance scan on 2026-12-27:
 - `mac_53c94.cc`, `mac_53c94.hh`: Copyright (c) 2026 David Sheffield.  Its
   structure and command/status names follow MAME's
   `src/devices/machine/ncr53c90.cpp`, license BSD-3-Clause,
-  copyright-holders: Olivier Galibert.  It shares no code with DingusPPC.
+  copyright-holders: Olivier Galibert.  It contains no code from DingusPPC's
+  Sc53C94, but it is not a clean-room rewrite: it plugs into the
+  DingusPPC-derived SCSI bus and target classes in `mac_scsi.hh`
+  (`scsi_chip_t`, `scsi_bus_t`, `scsi_phys_dev_t`), and it is checked against
+  `sc53c94_t`, the DingusPPC-derived model in `mac_scsi.cc`.
 - `mac_dbdma.cc` and the `mac_dbdma_t` class in `mac_board.hh`: Copyright (c)
   2026 David Sheffield.  A clean-room rewrite (2026-12-29) of the earlier
   DingusPPC-derived DBDMA channel, by a fresh agent that never saw the old
@@ -45,8 +49,8 @@ rewritten), by a license-provenance scan on 2026-12-27:
   by behaviour, is in `docs/dbdma-cleanroom-provenance.md`.  The old version
   remains in git history.
 - `mac_sst1.cc`, `mac_sst1.hh`, `mac_platform.cc`, `dbdma_rtl.hh`,
-  `gc_rtl.hh`, `scsi_rtl.hh`, `mac/*.py`: Copyright (c) 2026 David Sheffield,
-  BSD-3-Clause (the text is in somerset's `LICENSE`).
+  `gc_rtl.hh`, `scsi_rtl.hh`, `dbdma_trace.hh`, `mac/*.py` and the
+  Makefiles: Copyright (c) 2026 David Sheffield, BSD-3-Clause (the text is in `LICENSES/BSD-3-Clause.txt`).
 - `sst1ref` (git submodule, <https://github.com/dsheffie/sst1ref>):
   Copyright (c) 2023-2026 David Sheffield, BSD-3-Clause.
 

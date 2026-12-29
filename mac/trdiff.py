@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (c) 2026 David Sheffield
 """trdiff.py A.tr B.tr [context]: the first record where two {pc, insn} traces
 (ppc_iss --bintrace / DingusPPC DPPC_TRACE) differ, with the records around it."""
 import sys, struct, mmap

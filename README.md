@@ -44,6 +44,18 @@ in place: use a copy.
 - **MAME** (<https://github.com/mamedev/mame>): `mac_53c94` follows
   Olivier Galibert's `ncr53c90.cpp`. R. Belmont's Apple device models were
   a cross-reference.
+- **QEMU** (<https://www.qemu.org>): Fabrice Bellard, Jocelyn Mayer and
+  Laurent Vivier's `mac_dbdma.c` (MIT) is one of the models in `difftest`
+  and was a source for the clean-room `mac_dbdma.cc`.
+- **NetBSD** (<https://www.netbsd.org>): its `ncr53c9x` driver showed how a
+  real OS drives the 53C94 (DMA select order, SDTR replies), which several
+  `mac_53c94` and `mac_scsi` fixes follow.
+- **Linux**: the DBDMA status-bit names come from its `asm/dbdma.h` header,
+  by way of Kansas's RTL.
+- **DOSBox-X** (<https://dosbox-x.com>): its Voodoo core, which descends from
+  MAME's, was the reference that `sst1ref` (and so `mac_sst1`) was fitted to
+  where 3dfx's documents are silent. It was run as a black box; none of its
+  code is used.
 - **bitsavers.org** (Al Kossow): the 3dfx SST-1 documents behind `mac_sst1`
   and `sst1ref`, among many other scanned manuals.
 

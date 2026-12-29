@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (c) 2026 David Sheffield
 """trwin.py TRACE first last: disassemble records [first, last) of a {pc, insn}
 trace (ppc_iss --bintrace / DingusPPC DPPC_TRACE)."""
 import sys, struct, mmap

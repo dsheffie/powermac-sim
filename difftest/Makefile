@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# Copyright (c) 2026 David Sheffield
 # difftest/replay: DBDMA trace replay against several models (replay.cc).
 # Needs the powermac-sim objects (make in ..) built against $(SOM).
 SOM ?= ../../somerset
