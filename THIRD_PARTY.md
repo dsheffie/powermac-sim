@@ -50,6 +50,29 @@ rewritten), by a license-provenance scan on 2026-12-27:
 - `sst1ref` (git submodule, <https://github.com/dsheffie/sst1ref>):
   Copyright (c) 2023-2026 David Sheffield, BSD-3-Clause.
 
+## difftest (DBDMA model comparison)
+
+`difftest/` replays recorded DBDMA traces (`ppc_iss --dbdma-trace`) against
+several independent models of the channel and reports where they disagree.
+
+- `difftest/qemu/mac_dbdma.c` and `difftest/qemu/hw/ppc/mac_dbdma.h`: from QEMU
+  commit 6c163811500834f8fa810e240d105468d464cd07
+  (`hw/misc/macio/mac_dbdma.c` lines 1-797, unmodified;
+  `include/hw/ppc/mac_dbdma.h`, with its system includes replaced by a stub).
+  MIT license, Copyright (c) 2005-2007 Fabrice Bellard, (c) 2007 Jocelyn
+  Mayer, (c) 2009 Laurent Vivier; the notice is in the file.
+- `difftest/mame/dbdma.cpp` and `difftest/mame/dbdma.h`: unmodified from MAME
+  commit 6512b9adc62a2458c412342268f500f8489edb95 (`src/mame/apple/`),
+  BSD-3-Clause, copyright-holders: R. Belmont; the license is in
+  `difftest/mame/LICENSE.BSD-3-Clause`.
+- `difftest/qemu_glue.*`, `difftest/mame_glue.*`, `difftest/mame/emu.h`,
+  `difftest/qemu/qemu/osdep.h` (stand-ins for each emulator's framework),
+  the one-line include stubs beside them, and `summarize.py`: Copyright (c)
+  2026 David Sheffield, BSD-3-Clause.
+- `replay.cc`, `explore.cc`, `models.hh`, `rtl_model.hh`, `mame_model.hh`:
+  Copyright (c) 2026 David Sheffield, GPL-3.0-or-later, because they link
+  this repository's GPL board models. They contain no DingusPPC code.
+
 ## Kansas RTL
 
 Kansas's RTL must not be derived from the GPL files above.  It may use them

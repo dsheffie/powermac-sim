@@ -1,2 +1,8 @@
 obj/
 ppc_iss
+difftest/*.o
+difftest/replay
+difftest/explore
+difftest/replay_rtl
+difftest/explore_rtl
+__pycache__/
