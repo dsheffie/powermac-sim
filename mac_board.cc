@@ -11,6 +11,7 @@
 #include <set>
 #include <utility>
 #include "mac_board.hh"
+#include "dbdma_trace.hh"
 #include "dbdma_rtl.hh"
 #include "gc_rtl.hh"
 #include "scsi_rtl.hh"
@@ -115,7 +116,27 @@ mac_board_t::mac_board_t(state_t *s) : s(s) {
     });
 }
 
+bool mac_board_t::dbdma_trace_open(const std::string &path) {
+  FILE *f = fopen(path.c_str(), "w");
+  if(f == nullptr) {
+    return false;
+  }
+  dbdma_trace = new dbdma_trace_t(f, this);
+  mac_dbdma_t *chs[] = {snd_out_dma, floppy_dma, mesh_dma, curio_dma, enet_tx_dma, enet_rx_dma};
+  for(mac_dbdma_t *c : chs) {
+    c->trace = dbdma_trace;
+  }
+  snd_out_dma->ch_id = 8;
+  floppy_dma->ch_id = 1;
+  mesh_dma->ch_id = 10;
+  curio_dma->ch_id = 0;
+  enet_tx_dma->ch_id = 2;
+  enet_rx_dma->ch_id = 3;
+  return true;
+}
+
 mac_board_t::~mac_board_t() {
+  delete dbdma_trace;
   snd_wav_close();
   delete cuda;
   delete snd_out_dma;

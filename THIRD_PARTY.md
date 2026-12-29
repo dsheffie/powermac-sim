@@ -21,7 +21,6 @@ rewritten), by a license-provenance scan on 2026-12-27:
 | file | DingusPPC original |
 |---|---|
 | `mac_scsi.cc`, `mac_scsi.hh` | `devices/common/scsi/*` (SCSI bus, hard disk and CD-ROM commands, Sc53C94, MESH) |
-| `mac_dbdma.cc` | `devices/common/dbdma.cpp` (DMAChannel) |
 | `mac_board.cc`, `mac_board.hh` | in part: `core/timermanager`, `devices/common/pci/*` (PCI host, `pci_conv_*`), `devices/memctrl/hammerhead.cpp`, `devices/ioctrl/grandcentral.cpp` (interrupts), `devices/sound/awacs.cpp`, `devices/video/sixty6.cpp`, and the decrementer's behaviour |
 | `mac_cuda.cc` | `devices/common/viacuda.cpp`, `devices/common/adb/*` |
 | `mac_control.cc` | `devices/video/control.cpp`, `devices/video/appleramdac.cpp` |
@@ -35,6 +34,16 @@ rewritten), by a license-provenance scan on 2026-12-27:
   structure and command/status names follow MAME's
   `src/devices/machine/ncr53c90.cpp`, license BSD-3-Clause,
   copyright-holders: Olivier Galibert.  It shares no code with DingusPPC.
+- `mac_dbdma.cc` and the `mac_dbdma_t` class in `mac_board.hh`: Copyright (c)
+  2026 David Sheffield.  A clean-room rewrite (2026-12-29) of the earlier
+  DingusPPC-derived DBDMA channel, by a fresh agent that never saw the old
+  code. It was written from Kansas's clean-room `dbdma_engine.sv` and its
+  `PROVENANCE.md`, QEMU's `hw/misc/macio/mac_dbdma.c` (MIT; Fabrice Bellard,
+  Jocelyn Mayer, Laurent Vivier; the notice is in the file), and black-box runs of
+  the old model.  It matches the old model byte for byte on the recorded DMA
+  traces of Mac OS 8, NetBSD and Rhapsody DR2 boots.  The provenance, behaviour
+  by behaviour, is in `docs/dbdma-cleanroom-provenance.md`.  The old version
+  remains in git history.
 - `mac_sst1.cc`, `mac_sst1.hh`, `mac_platform.cc`, `dbdma_rtl.hh`,
   `gc_rtl.hh`, `scsi_rtl.hh`, `mac/*.py`: Copyright (c) 2026 David Sheffield,
   BSD-3-Clause (the text is in somerset's `LICENSE`).

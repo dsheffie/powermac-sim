@@ -14,6 +14,7 @@
 class state_t;
 class mac_board_t;
 class mac_dma_dev_t;
+class dbdma_trace_t;
 class scsi_bus_t;
 class scsi_disk_t;
 class scsi_chip_t;
@@ -224,69 +225,72 @@ static inline uint32_t dbdma_reg_lanes(uint32_t r, uint32_t off, uint32_t size) 
   return __builtin_bswap32(r);
 }
 
-/* a DBDMA channel (DingusPPC's DMAChannel, ported as is): the registers, the
- * command interpreter.  No device on the other end yet: an OUTPUT command's
- * data waits for pull() (the sound drain), an INPUT's for nothing */
+/* mac_dbdma_t: one Apple DBDMA channel of Grand Central (mac_dbdma.cc,
+ * BSD-3-Clause; a clean-room model, see its header).  It runs the channel
+ * program synchronously inside the event that moves it on: a register
+ * write, a device's status change or retry, or a drain's pull. */
+class mac_dma_dev_t;
 class mac_dbdma_t : public mac_dma_chan_t {
 public:
-  mac_dbdma_t(mac_board_t *b, uint32_t irq_bit) : board(b), irq_bit(irq_bit) {}
+  mac_dbdma_t(mac_board_t *b, uint32_t irq_bit);
+  /* called when the channel starts running / stops */
   std::function<void()> start_cb, stop_cb;
+  /* the CPU's register access: off into the 256-byte block, size 1/2/4, v
+   * big-endian as the CPU has it (the registers are little-endian) */
   uint32_t reg_read(uint32_t off, uint32_t size);
   void reg_write(uint32_t off, uint32_t size, uint32_t v);
-  bool is_active() const {
-    return (ch_stat & 0x0800u) == 0 and (ch_stat & 0x0400u) != 0;
-  }
-  /* takes up to len bytes of an OUTPUT command's data; false: none left */
+  /* RUN set and DEAD clear */
+  bool is_active() const;
+  /* a drain with no device (sound out): up to len bytes of an OUTPUT
+   * command; false: none left */
   bool pull(uint32_t len);
-  /* the same, and the bytes into buf when it is not null; the count taken */
+  /* the same, into buf unless it is null; the count taken */
   uint32_t pull_to(uint8_t *buf, uint32_t len);
-  /* the device on the other end (DingusPPC's DmaDevice), if any */
   mac_dma_dev_t *dev = nullptr;
-  bool dma_is_ready() const override {
-    return is_active() and xfer_dir != 0 and cur_cmd < 6;
-  }
+  bool dma_is_ready() const override;
   void xfer_retry() override;
-  void set_stat(uint8_t v) override {
-    ch_stat = static_cast<uint16_t>((ch_stat & 0xff00u) | v);
-  }
-  /* the registers, for the testbench's --ff (dbdma_rtl_t::handoff) */
+  void set_stat(uint8_t v) override;
+  /* difftest recording (dbdma_trace.hh) */
+  dbdma_trace_t *trace = nullptr;
+  uint32_t ch_id = 0;
   struct regs_t {
     uint16_t stat;
     uint32_t cmd_ptr, int_select, branch_select, wait_select;
   };
-  regs_t regs() const {
-    return {ch_stat, cmd_ptr, int_select, branch_select, wait_select};
-  }
-
+  regs_t regs() const;
 private:
-  mac_board_t *board;
+  /* the current descriptor: fetched (EXEC), moving data (XFER), done
+   * (DONE), or waiting on its wait condition (WAIT) */
+  enum class ph_t { EXEC, XFER, DONE, WAIT };
+  mac_board_t *b;
   uint32_t irq_bit;
-  uint16_t ch_stat = 0;
-  uint32_t cmd_ptr = 0, int_select = 0, branch_select = 0, wait_select = 0;
-  /* the command in progress */
-  uint32_t cur_addr = 0;   /* its descriptor */
-  bool cur_writable = false;
-  uint8_t cur_cmd = 0;
-  bool cmd_in_progress = false;
-  uint32_t queue_addr = 0, queue_len = 0;
-  uint16_t res_count = 0;
-  int xfer_dir = 0;   /* 1: to the device, 2: from it */
-  bool is_paused = false;
-  mac_timer_t interrupt_timer;
-  /* waiting for the testbench's snoop of what it is about to read
-   * (mac_board_t::dma_rd_ready) */
-  bool snoop_waiting = false;
-  mac_timer_t snoop_timer;
-  bool snoop_wait(uint32_t a, uint32_t len);
-  void xfer_from_device();
-  void xfer_to_device();
-  void interpret_cmd();
-  void interpret_until_blocked();
-  void update_cmd();
-  void finish_cmd();
-  void xfer_quad(bool store);
-  void update_irq(uint8_t cmd_bits);
-  void start();
+  uint16_t stat = 0;
+  uint32_t cmd_ptr = 0, isel = 0, bsel = 0, wsel = 0;
+  bool cur = false;       /* a descriptor is current */
+  bool held = false;      /* ... and an unpause or WAKE goes on with it */
+  bool restart = false;   /* the next activation fetches at CommandPtr */
+  ph_t ph = ph_t::EXEC;
+  uint32_t dptr = 0;      /* where it was fetched (CommandPtr may move) */
+  uint16_t dreq = 0, dcmd = 0;
+  uint32_t daddr = 0, ddep = 0;
+  /* the last INPUT or OUTPUT: 1 out, 2 in (0: none yet); bytes left, moved */
+  uint32_t xdir = 0;
+  uint32_t len = 0, done = 0;
+  mac_timer_t irq_timer;  /* raise_irq: the interrupt, due now */
+  mac_timer_t rd_timer;   /* (RTL co-sim) an OUTPUT waiting for clean data */
+  uint8_t rd8(uint32_t a);
+  void wr8(uint32_t a, uint8_t v);
+  uint32_t rd32(uint32_t a);
+  void wr32(uint32_t a, uint32_t v);
+  void rec(const char *fmt, ...);
+  void control_write(uint32_t r);
+  bool cond(uint32_t sel, uint32_t f) const;
+  void raise_irq();
+  void run();
+  void fetch();
+  void exec();
+  void xfer(bool first);
+  void finish(bool wb);
 };
 
 class mac_board_t : public board_t {
@@ -298,6 +302,9 @@ public:
   ~mac_board_t();
   /* a card in the first PCI slot (A1, Bandit's device 13); not owned */
   void attach_card(pci_card_t *c);
+  /* difftest: record each DBDMA channel's inputs (dbdma_trace.hh) */
+  bool dbdma_trace_open(const std::string &path);
+  dbdma_trace_t *dbdma_trace = nullptr;
   /* loads the ROM image into the guest's memory at 0xffc00000 */
   bool load_rom(const std::string &path);
   /* a physical access outside RAM and ROM */

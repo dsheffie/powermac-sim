@@ -15,7 +15,7 @@
  * and the optional SST-1 card.  Moved here from somerset's iss_main.cc. */
 
 class mac_platform_t : public iss_platform_t {
-  std::string mac_rom, cdr, hd, input, fbdump, nvram, snd_wav, sst1_dump, scsi_log;
+  std::string mac_rom, cdr, hd, input, fbdump, nvram, snd_wav, sst1_dump, scsi_log, dbdma_trace;
   bool snd_paced = false, mouse_rel = false, scsi_fsm = false, sst1 = false;
   uint32_t icnt_shift = 4;
   uint64_t scsi_irq_delay_ns = 0;
@@ -32,6 +32,7 @@ public:
       ("icnt-shift", po::value<uint32_t>(&icnt_shift), "--mac: one instruction takes 1 << N ns of guest time (default 4, as DingusPPC; 2 for Rhapsody's timebase calibration)")
       ("input", po::value<std::string>(&input), "--mac: a script of mouse/keyboard input (mac_board.cc input_step; may be a FIFO)")
       ("scsi-irq-delay-ns", po::value<uint64_t>(&scsi_irq_delay_ns), "--mac debug: hold each rising 53C94 interrupt this many ns")
+      ("dbdma-trace", po::value<std::string>(&dbdma_trace), "--mac difftest: record every DBDMA channel's inputs to this file (dbdma_trace.hh)")
       ("scsi-fsm", po::bool_switch(&scsi_fsm), "--mac: Curio's 53C94 is the state machine model (mac_53c94.hh), the RTL's reference")
       ("scsi-log", po::value<std::string>(&scsi_log), "--mac debug: write the 53C94's register accesses, interrupts, DMA and the CDBs to this file (mac_scsi.hh log_ev)")
       ("mouse-rel", po::bool_switch(&mouse_rel), "--input: move sends the pointer's motion as ADB moves, open loop (a guest without the Mac OS RawMouse global, e.g. Rhapsody)")
@@ -93,6 +94,10 @@ public:
       mac->scsi_fsm();
     }
     mac->scsi_irq_delay(scsi_irq_delay_ns);
+    if(not dbdma_trace.empty() and not mac->dbdma_trace_open(dbdma_trace)) {
+      std::cerr << "ISS: cannot open " << dbdma_trace << "\n";
+      return false;
+    }
     if(not scsi_log.empty() and not mac->scsi_log_open(scsi_log)) {
       std::cerr << "ISS: cannot open " << scsi_log << "\n";
       return false;
