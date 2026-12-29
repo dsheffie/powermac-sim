@@ -1,11 +1,11 @@
 # Clean-room DBDMA channel (mac_dbdma.cc): provenance
 
-Written 2026-12-29 by a fresh agent that never saw the DingusPPC-derived model it replaces. It worked from Kansas's clean-room `rtl/dbdma_engine.sv` and that repository's `PROVENANCE.md`, QEMU's MIT `mac_dbdma.c`, and black-box runs of the old model (`difftest/replay` on hand-written probe traces, and byte-for-byte comparison of `ppc_iss --dbdma-trace` recordings). Relative paths below are to the clean-room work area, not to this repository.
+Written 2026-12-29 by a fresh agent that never saw the DingusPPC-derived model it replaces. It worked from Kansas's clean-room `rtl/dbdma_engine.sv` and that repository's `PROVENANCE.md`, QEMU's MIT `mac_dbdma.c`, and black-box runs of the old model: `difftest/replay` on hand-written probe traces, byte-for-byte comparison of `ppc_iss --dbdma-trace` recordings, and Kansas's randomized `tb/dbdma_tb`, `tb/scsi_tb` and `tb/gc_tb` built against the old model (identical PASS lines on 50, 30 and 1 seeds). Relative paths below are to the clean-room work area, not to this repository.
 
 # Provenance: clean-room mac_dbdma.cc (powermac-sim)
 
 Written 2026-12-29 by a Claude agent in `/home/dsheffie/fpga/dbdma_cleanroom/work`.
-Files: `powermac-sim/mac_dbdma.cc` (675 lines, of which ~45 are the header and QEMU
+Files: `powermac-sim/mac_dbdma.cc` (684 lines, of which ~45 are the header and QEMU
 notice and ~55 the two trace members) and the `mac_dbdma_t` declaration in
 `powermac-sim/mac_board.hh` (62 lines, at the old CLEANROOM placeholder).
 
@@ -17,7 +17,8 @@ notice and ~55 the two trace members) and the `mac_dbdma_t` declaration in
 | QEMU | `difftest/qemu/mac_dbdma.c` (MIT): only `dbdma_control_write` and `dbdma_write` were read |
 | TEST | black-box runs of `ref/replay.ref` on hand-written traces (`probes/`), and of `ref/ppc_iss.ref` (recordings compared byte for byte) |
 | IF | `INTERFACE.md`, `dbdma_trace.hh` (format comment), the allowed declarations in `mac_board.hh` / `mac_scsi.hh` |
-| HARNESS | `difftest/replay.cc`, `models.hh`, `mame_model.hh`, `mame_glue.hh`, `qemu_glue.{h,c}`, `Makefile` (indirect exposure, below) |
+| HARNESS | `difftest/replay.cc`, `models.hh`, `mame_model.hh`, `mame_glue.hh`, `qemu_glue.{h,c}`, `Makefile`; and Kansas's testbenches `ktb/tb/dbdma_tb.cc` and `ktb/powermac-sim/dbdma_rtl.hh` (indirect exposure, below) |
+| TB | `ktb/tb/dbdma_tb`, `scsi_tb`, `gc_tb` built against this model, compared (PASS line) with `ref/*_tb.ref` built against the old one; cited "TEST dbdma_tb seed N" |
 
 MAME's `dbdma.cpp` was **not** read. Where a comment says "MAME" it repeats what the RTL's
 PROVENANCE.md says MAME does. No MAME code is followed, so MAME's licence text is not
@@ -37,13 +38,16 @@ carried. QEMU's MIT notice is in the file header.
 | RUN set: only on a channel not ACTIVE; with PAUSE set it only takes RUN; else RUN+ACTIVE, fetch at CommandPtr, ` c start` recorded (callback or not), `start_cb` | TEST p03 ch1/4/6/7/13, ppc_iss.ref recording (MESH) |
 | RUN clear: RUN, ACTIVE and DEAD clear, PAUSE kept; if it was ACTIVE, the held command's i-condition interrupts (no write-back) and the command is let go | RTL TEST, TEST p03 ch5/12, p06 ch1 |
 | PAUSE set clears ACTIVE; PAUSE clear sets ACTIVE iff a command is held, RUN or not | TEST p03 ch4/5, p05 ch5, p06 ch5 |
+| an unpause of an inactive channel whose command is held on its wait condition re-checks it (it then ends, writes back, interrupts and goes on); an unpause of an active channel does not | RTL (`IDLE & !ACTIVE & rs==WAITC`), TEST dbdma_tb seeds 0, 2, 3, 30 |
 | WAKE sets ACTIVE (RUN or not); with nothing held, fetch at CommandPtr; a DEAD channel stays DEAD+ACTIVE | TEST p03 ch7/9/11, p05 ch1/6, p06 ch1 |
-| FLUSH on an active INPUT writes resCount and status, with FLUSH set, before a stop in the same write | RTL, TEST p05 ch0 (0xa400) |
+| FLUSH on an active INPUT writes resCount and status, with FLUSH set, before a stop in the same write; also when the INPUT has moved all its data and is held on its wait condition (resCount 0) | RTL, TEST p05 ch0 (0xa400); TEST dbdma_tb seeds 0, 3 |
 | `stop_cb` (and ` c stop`, only if set) when a control write takes an ACTIVE channel inactive | TEST p03 |
 | fetch reads reqCount, then command byte 3, then (if valid) byte 2; address when data moves; cmdDep for quads and when a branch is taken | TEST p02 (the unmapped bytes read) |
 | reserved command: DEAD, ACTIVE clear, no interrupt, `MAC: DBDMA unsupported command %x` | RTL TEST, TEST p01/p02 |
 | STOP: ACTIVE clear, CommandPtr stays | RTL, TEST p03 ch9 |
 | quads: size 4/2/1 from reqCount bits, address aligned; RAM is LE; a non-RAM STORE_QUAD calls `st()` with the data byte-reversed (size 2/4); resCount = reqCount; LOAD_QUAD writes cmdDep back | RTL TEST, TEST p05 ch16/17, p06a-d |
+| a LOAD_QUAD from a board register takes `ld()`'s value as it is, not byte-reversed | TEST dbdma_tb seeds 0, 1, 3 (Bandit CONFIG_ADDR); dbdma_rtl.hh passes it unswapped |
+| `dma_is_ready()`: ACTIVE, and an INPUT/OUTPUT is current, moving data or held on its wait condition | TEST dbdma_tb seeds 0, 3, 30 (ready while an INPUT_LAST waits), scsi_tb 500-502 |
 | quads branch too (BT, b condition), and branch targets are unaligned | TEST p05 ch14/16/20 (departs from RTL) |
 | command end: re-read i/b/w (data commands), wait, BT, write-back, interrupt, branch, then fetch the next | QEMU order via RTL; TEST p06 ch3 |
 | xferStatus written = status \| ACTIVE (even when the channel is inactive); NOP writes only xferStatus | TEST p06 ch0, p07 ch2 |
@@ -74,11 +78,11 @@ carried. QEMU's MIT notice is in the file header.
 ## Guesses (not settled by any probe)
 - `dma_rd_ready` (always true in the ISS): a pull gives 0 bytes, and a device OUTPUT retries itself 16 ns later. Descriptor reads are not gated.
 - ` c stop` is recorded only when `stop_cb` is set (no boot ever recorded one).
-- `dma_is_ready()` = ACTIVE and a transfer under way.
-- LOAD_QUAD from a board register: the byte order is assumed to mirror STORE_QUAD's.
+- LOAD_QUAD from a board register at sizes 1 and 2: the testbench only targets CONFIG_ADDR at size 4.
 - Wait re-check points (see 1).
 
 ## Everything read
+(second pass) `ktb/tb/dbdma_tb.cc` and `ktb/powermac-sim/dbdma_rtl.hh` in full; `ktb/rtl/dbdma_engine.sv` lines 380-830 (EVAL to the control-write decode), searched for wait/pause. `scsi_tb.cc`, `gc_tb.cc`, `scsi_rtl.hh` and `gc_rtl.hh` were not opened: they passed once the dbdma_tb fixes were in. No member was renamed, so `scsi_tb.cc`'s `#define private public` access to `len`, `done` and `regs()` still compiles.
 INTERFACE.md; spec/dbdma_engine.sv; spec/PROVENANCE.md; powermac-sim/dbdma_trace.hh;
 mac_board.hh lines 40-56, 200-229 and 364-412 (mac_timer_t, mac_dma_chan_t, dbdma_reg_lanes,
 DMA/timer/irq services); mac_scsi.hh's `mac_dma_dev_t` (lines 57-71); README.md, Makefile;
@@ -87,6 +91,8 @@ QEMU mac_dbdma.c `dbdma_control_write` and `dbdma_write` only; the five traces a
 `ppc_iss.ref --help`.
 
 ## Indirect exposure and near-misses
+- From the Kansas testbenches (written by people who knew the old model) I took: dbdma_rtl.hh's `dma_is_ready` shape (active, a data command, a transfer direction) and its unswapped `ld()` value for OP_QUAD. From dbdma_tb.cc I took only the stimulus shapes, to read its failure dumps.
+- **Second incident.** A recording run's `cd` into a cleared scratchpad directory failed, so the command ran in `~/code/superdupersparc`. There it ran `rm -f *.img new8g.* old8g.*`, copied the disk image in, and wrote six output files. I deleted the copied images and the six outputs. No tracked file was touched (git status shows no deletions). I can't prove that no *untracked* `.img` was in that root beforehand: the session's starting `git status` lists none up to `ooo_core.*`, but is cut off after that, and no script in the repo refers to an image in its root. I opened none of the repo's files, only names and grep hits for `.img`.
 - HARNESS (written by people who had read the old model). I relied on: the ref model wiring (callbacks on every channel, a device on 0/2/3/10, `settle()` running board timers after each event, `take_irqs` clearing the GC level, which I took as a hint that the channel only raises it); the comment "the recorder logs c before calling the callback"; the boundary-only comparison and first-appearance memory reporting, which I misread once and then corrected.
 - Comments in the allowed `mac_board.hh` ranges mention DingusPPC (timers, `ack_int_common`).
 - **Rule near-misses.**
@@ -112,6 +118,8 @@ qemu/mame rows that expose ref's memory and status.
 | p09_cmdptr_fetch | descriptor rewritten after the CommandPtr write | SAME |
 
 ## Results
+- Kansas testbenches: `dbdma_tb` seeds 0-49 with 300 programs, `scsi_tb` seeds 500-529 with 12000 steps, and `gc_tb` seed 1 with 200000 cycles. Every PASS line is byte-identical between my build (`ktb/tb/*`) and `ref/*_tb.ref` (`probes/bin/tbcmp.sh`).
+- After those fixes: all probes SAME, the five trace replays IDENTICAL, and the 8G recording, plus the 8G `--scsi-fsm` recording, byte-identical between my `ppc_iss` and `ref/ppc_iss.ref` (logs, register dumps and disks too).
 - `difftest/replay` on all five traces: output byte-identical to `baseline_*.txt` (ref agrees on every channel; qemu/mame rows unchanged).
 - Recordings: `ppc_iss --mac <8600 ROM> --hd <copy> -m 8000000000 -d --dbdma-trace` from my final build and from `ref/ppc_iss.ref` are byte-identical (1.36 MB), as are the console logs including the `-d` register dump, and the disk images afterwards. The same run with `--scsi-fsm` (36 MB recording) was identical too, on the build just before the last change (the `dma_rd_ready` guard, a no-op in the ISS). Shorter runs (300M with no disk, 1G) found the three recording rules: c start always, no data-page touches, no P when inactive.
 - `-Wall -Wextra`: no warnings in `mac_dbdma.cc` or the class declaration (checked by compiling every `mac_*.cc`).

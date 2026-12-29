@@ -289,8 +289,10 @@ void mac_dbdma_t::control_write(uint32_t r) {
   stat = static_cast<uint16_t>((stat & ~(m & 0xffu)) | (v & m & 0xffu));
   /* FLUSH: an active INPUT writes resCount and xferStatus (with FLUSH) back,
    * before a stop in the same write (TEST p05 ch0: 0xa400); FLUSH is never
-   * visible afterwards (RTL; MAME per the RTL's PROVENANCE) */
-  if((m & ST_FLUSH) and (v & ST_FLUSH) and was_active and cur and ph == ph_t::XFER and (dcmd & 0x2000u)) {
+   * visible afterwards (RTL; MAME per the RTL's PROVENANCE); an INPUT held
+   * on its wait condition too (TEST dbdma_tb seeds 0, 3) */
+  if((m & ST_FLUSH) and (v & ST_FLUSH) and was_active and cur and (ph == ph_t::XFER or ph == ph_t::WAIT) and
+     (dcmd >> 12) < C_STORE_QUAD and (dcmd & 0x2000u)) {
     wr8(dptr + 12, static_cast<uint8_t>(len));
     wr8(dptr + 13, static_cast<uint8_t>(len >> 8));
     wr8(dptr + 14, static_cast<uint8_t>(stat | ST_FLUSH));
@@ -342,6 +344,11 @@ void mac_dbdma_t::control_write(uint32_t r) {
       stat &= static_cast<uint16_t>(~ST_PAUSE);
       if(held) {
 	stat |= ST_ACTIVE;
+	/* a command held on its wait condition while inactive looks at it
+	 * again (RTL; TEST dbdma_tb seeds 0, 2, 3, 30) */
+	if(not was_active and cur and ph == ph_t::WAIT) {
+	  ph = ph_t::DONE;
+	}
       }
     }
   }
@@ -390,8 +397,10 @@ void mac_dbdma_t::set_stat(uint8_t v) {
   }
 }
 
+/* an INPUT or OUTPUT is current, moving data or held on its wait condition
+ * (TEST dbdma_tb seed 0: ready while an INPUT_LAST waits) */
 bool mac_dbdma_t::dma_is_ready() const {
-  return (stat & ST_ACTIVE) and cur and ph == ph_t::XFER;
+  return (stat & ST_ACTIVE) and cur and (dcmd >> 12) < C_STORE_QUAD and (ph == ph_t::XFER or ph == ph_t::WAIT);
 }
 
 /* the device moved data, or can: it is asked again for what is left of the
@@ -581,9 +590,9 @@ void mac_dbdma_t::exec() {
       b->st(a, sz, (sz == 4) ? __builtin_bswap32(ddep) : (sz == 2) ? __builtin_bswap16(static_cast<uint16_t>(ddep)) : (ddep & 0xffu));
     }
     else {
-      /* (the same order assumed for a load: the tests only see 0xff..ff) */
-      const uint32_t q = static_cast<uint32_t>(b->ld(a, sz));
-      ddep = (sz == 4) ? __builtin_bswap32(q) : (sz == 2) ? __builtin_bswap16(static_cast<uint16_t>(q)) : (q & 0xffu);
+      /* a load is not byte-reversed: cmdDep is ld()'s value as it is (TEST
+       * dbdma_tb seeds 0, 1, 3: Bandit's CONFIG_ADDR) */
+      ddep = static_cast<uint32_t>(b->ld(a, sz));
     }
   }
   else if(c == C_STOP) {
