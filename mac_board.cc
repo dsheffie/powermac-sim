@@ -12,6 +12,7 @@
 #include <utility>
 #include "mac_board.hh"
 #include "dbdma_trace.hh"
+#include "gcdev_trace.hh"
 #include "dbdma_rtl.hh"
 #include "gc_rtl.hh"
 #include "scsi_rtl.hh"
@@ -83,12 +84,18 @@ mac_board_t::mac_board_t(state_t *s) : s(s) {
   swim3 = new mac_swim3_t(this, 1u << 0x13);
   escc = new mac_escc_t();
   escc->tx = [this](int ch, uint8_t v) {
+    if(gcdev_trace) {
+      gcdev_trace->rec("T %x %llx %x\n", ch, static_cast<unsigned long long>(now()), v);
+    }
     if(serial_out) {
       serial_out(ch, v);
     }
   };
   /* IRQs: SCCA 0x0f, SCCB 0x10 */
   escc->irq = [this](int ch, bool level) {
+    if(gcdev_trace) {
+      gcdev_trace->rec("I %s %llx %x\n", ch == 0 ? "escca" : "esccb", static_cast<unsigned long long>(now()), level ? 1 : 0);
+    }
     gc_irq(1u << (ch == 0 ? 0x0f : 0x10), level);
   };
   floppy_dma = new mac_dbdma_t(this, 1u << 0x01);
@@ -102,6 +109,9 @@ mac_board_t::mac_board_t(state_t *s) : s(s) {
   enet_tx_dma = new mac_dbdma_t(this, 1u << 0x02);
   enet_tx_dma->dev = mace;
   mace->tx_drq = [this]() {
+    if(gcdev_trace) {
+      gcdev_trace->rec("Q %llx\n", static_cast<unsigned long long>(now()));
+    }
     enet_tx_dma->set_stat(0x20);
   };
   enet_rx_dma = new mac_dbdma_t(this, 1u << 0x03);
@@ -135,8 +145,44 @@ bool mac_board_t::dbdma_trace_open(const std::string &path) {
   return true;
 }
 
+bool mac_board_t::gcdev_trace_open(const std::string &path) {
+  FILE *f = fopen(path.c_str(), "w");
+  if(f == nullptr) {
+    return false;
+  }
+  gcdev_trace = new gcdev_trace_t(f);
+  gcdev_trace->rec("H shift %x\n", icnt_shift);
+  auto clk = [this]() { return now(); };
+  gcdev_enet_tx = new gcdev_dma_rec_t(mace, gcdev_trace, clk);
+  gcdev_enet_rx = new gcdev_dma_rec_t(mace, gcdev_trace, clk);
+  enet_tx_dma->dev = gcdev_enet_tx;
+  enet_rx_dma->dev = gcdev_enet_rx;
+  return true;
+}
+
+void mac_board_t::gcdev_rec(char k, const char *dev, uint32_t off, uint32_t reg, uint32_t v) {
+  if(gcdev_trace == nullptr) {
+    return;
+  }
+  if(k == 'R') {
+    gcdev_trace->done("R %s %llx %x %x %x\n", dev, static_cast<unsigned long long>(now()), off, reg, v);
+  }
+  else {
+    gcdev_trace->rec("W %s %llx %x %x %x\n", dev, static_cast<unsigned long long>(now()), off, reg, v);
+  }
+}
+
+void mac_board_t::gcdev_rd() {
+  if(gcdev_trace) {
+    gcdev_trace->hold();
+  }
+}
+
 mac_board_t::~mac_board_t() {
   delete dbdma_trace;
+  delete gcdev_enet_tx;
+  delete gcdev_enet_rx;
+  delete gcdev_trace;
   snd_wav_close();
   delete cuda;
   delete snd_out_dma;
@@ -215,6 +261,9 @@ void mac_board_t::dma_wr8(uint32_t a, uint8_t v) {
 }
 
 void mac_board_t::serial_in(int ch, uint8_t v) {
+  if(gcdev_trace) {
+    gcdev_trace->rec("X %x %llx %x\n", ch, static_cast<unsigned long long>(now()), v);
+  }
   escc->rx_push(ch, v);
 }
 
@@ -339,6 +388,11 @@ uint64_t mac_board_t::process_timers() {
     cb_active = false;
     t = top();
   }
+  return t ? t->timeout : 0;
+}
+
+uint64_t mac_board_t::next_due() const {
+  mac_timer_t *t = top();
   return t ? t->timeout : 0;
 }
 
@@ -731,23 +785,36 @@ uint64_t mac_board_t::gc_ld(uint32_t off, uint32_t size) {
       return curio->read((off >> 4) & 0xf);
     }
     if(dev == 1) {
-      return mace->read((off >> 4) & 0x1f);
+      gcdev_rd();
+      const uint8_t v = mace->read((off >> 4) & 0x1f);
+      gcdev_rec('R', "mace", off, (off >> 4) & 0x1f, v);
+      return v;
     }
     if(dev == 8) {
       return mesh->read((off >> 4) & 0xf);
     }
     if(dev == 5) {
-      return swim3->read((off >> 4) & 0xf);
+      gcdev_rd();
+      const uint8_t v = swim3->read((off >> 4) & 0xf);
+      gcdev_rec('R', "swim3", off, (off >> 4) & 0xf, v);
+      return v;
     }
     if(dev == 2 or dev == 3) {   /* ESCC, compatible or MacRISC addressing */
       if(dev == 2 and (off & 0xffu) < 0x0c) {
-	return escc->read(mac_escc_t::COMPAT_TO_MACRISC[(off >> 1) & 0xf]);
+	const uint8_t r = mac_escc_t::COMPAT_TO_MACRISC[(off >> 1) & 0xf];
+	gcdev_rd();
+	const uint8_t v = escc->read(r);
+	gcdev_rec('R', "escc", off, r, v);
+	return v;
       }
       if(dev == 2 and (off & 0xffu) < 0x60) {
 	fprintf(stderr, "MAC: ESCC compatible read @%x\n", off);
 	return 0;
       }
-      return escc->read((off >> 4) & 0xf);
+      gcdev_rd();
+      const uint8_t v = escc->read((off >> 4) & 0xf);
+      gcdev_rec('R', "escc", off, (off >> 4) & 0xf, v);
+      return v;
     }
     if(dev == 4) {
       return snd_rtl ? curio_scsi->awacs_read(off & 0xff) : awacs_ld(off & 0xff);
@@ -834,6 +901,7 @@ void mac_board_t::gc_st(uint32_t off, uint32_t size, uint64_t v) {
       return;
     }
     if(dev == 1) {
+      gcdev_rec('W', "mace", off, (off >> 4) & 0x1f, static_cast<uint8_t>(v));
       mace->write((off >> 4) & 0x1f, static_cast<uint8_t>(v));
       return;
     }
@@ -842,11 +910,13 @@ void mac_board_t::gc_st(uint32_t off, uint32_t size, uint64_t v) {
       return;
     }
     if(dev == 5) {
+      gcdev_rec('W', "swim3", off, (off >> 4) & 0xf, static_cast<uint8_t>(v));
       swim3->write((off >> 4) & 0xf, static_cast<uint8_t>(v));
       return;
     }
     if(dev == 2 or dev == 3) {
       if(dev == 2 and (off & 0xffu) < 0x0c) {
+	gcdev_rec('W', "escc", off, mac_escc_t::COMPAT_TO_MACRISC[(off >> 1) & 0xf], static_cast<uint8_t>(v));
 	escc->write(mac_escc_t::COMPAT_TO_MACRISC[(off >> 1) & 0xf], static_cast<uint8_t>(v));
 	return;
       }
@@ -854,6 +924,7 @@ void mac_board_t::gc_st(uint32_t off, uint32_t size, uint64_t v) {
 	fprintf(stderr, "MAC: ESCC compatible write @%x\n", off);
 	return;
       }
+      gcdev_rec('W', "escc", off, (off >> 4) & 0xf, static_cast<uint8_t>(v));
       escc->write((off >> 4) & 0xf, static_cast<uint8_t>(v));
       return;
     }
@@ -978,6 +1049,12 @@ void mac_board_t::gc_st(uint32_t off, uint32_t size, uint64_t v) {
  * the 68k-style mode, MASK[31]); events latch until cleared; the CPU's pin is
  * events & mask, raised on a change (DingusPPC's ack_int_common) */
 void mac_board_t::gc_irq(uint32_t bit, bool level) {
+  if(gc_irq_tap) {
+    gc_irq_tap(bit, level);
+  }
+  if(gcdev_trace and bit == (1u << 0x13)) {   /* SWIM3's line (as constructed above) */
+    gcdev_trace->rec("I swim3 %llx %x\n", static_cast<unsigned long long>(now()), level ? 1 : 0);
+  }
   if(gc_rtl) {
     gc_rtl->irq(bit, level);
     return;
@@ -1447,16 +1524,16 @@ void mac_board_t::input_step() {
     else if(c == "serial") {
       /* a line typed on the modem port (Open Firmware's ttya), then return */
       for(const char *p = arg; *p; p++) {
-	escc->rx_push(0, static_cast<uint8_t>(*p));
+	serial_in(0, static_cast<uint8_t>(*p));
       }
-      escc->rx_push(0, '\r');
+      serial_in(0, '\r');
     }
     else if(c == "serialb") {
       /* a line typed on the printer port, channel B (AIX's console), then return */
       for(const char *p = arg; *p; p++) {
-	escc->rx_push(1, static_cast<uint8_t>(*p));
+	serial_in(1, static_cast<uint8_t>(*p));
       }
-      escc->rx_push(1, '\r');
+      serial_in(1, '\r');
     }
     else if(c == "pos") {
       int x, y;

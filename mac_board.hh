@@ -15,6 +15,8 @@ class state_t;
 class mac_board_t;
 class mac_dma_dev_t;
 class dbdma_trace_t;
+class gcdev_trace_t;
+class gcdev_dma_rec_t;
 class scsi_bus_t;
 class scsi_disk_t;
 class scsi_chip_t;
@@ -305,6 +307,16 @@ public:
   /* difftest: record each DBDMA channel's inputs (dbdma_trace.hh) */
   bool dbdma_trace_open(const std::string &path);
   dbdma_trace_t *dbdma_trace = nullptr;
+  /* difftest: record MACE, ESCC and SWIM3's accesses (gcdev_trace.hh) */
+  bool gcdev_trace_open(const std::string &path);
+  gcdev_trace_t *gcdev_trace = nullptr;
+  gcdev_dma_rec_t *gcdev_enet_tx = nullptr, *gcdev_enet_rx = nullptr;
+  void gcdev_rec(char k, const char *dev, uint32_t off, uint32_t reg, uint32_t v);
+  void gcdev_rd();   /* a read starts: what it causes is written after its R */
+  /* difftest replay (difftest/gcdev_replay.cc): every gc_irq call, if set;
+   * and the earliest pending timer's due time (0: none) */
+  std::function<void(uint32_t, bool)> gc_irq_tap;
+  uint64_t next_due() const;
   /* loads the ROM image into the guest's memory at 0xffc00000 */
   bool load_rom(const std::string &path);
   /* a physical access outside RAM and ROM */

@@ -44,3 +44,7 @@ qemu_glue.o: qemu_glue.c qemu/mac_dbdma.c qemu/hw/ppc/mac_dbdma.h qemu_glue.h
 
 clean:
 	rm -f replay explore replay_rtl explore_rtl *.o
+
+# MACE / ESCC / SWIM3 trace replay (ppc_iss --gcdev-trace)
+gcdev_replay: gcdev_replay.cc ../mac_board.hh ../gcdev_trace.hh $(OBJ)
+	$(CXX) -flto $(CXXFLAGS) -o $@ gcdev_replay.cc $(OBJ) $(SOM)/softfloat/build/Linux-x86_64-GCC/softfloat.a -lcapstone -lboost_program_options -lboost_serialization -lpthread
