@@ -26,7 +26,6 @@ rewritten), by a license-provenance scan on 2026-12-27:
 | `mac_control.cc` | `devices/video/control.cpp`, `devices/video/appleramdac.cpp` |
 | `mac_escc.cc`, `mac_escc.hh` | `devices/serial/escc.cpp` |
 | `mac_swim3.cc`, `mac_swim3.hh` | `devices/floppy/swim3.cpp`, `devices/floppy/superdrive.cpp` |
-| `mac_mace.cc`, `mac_mace.hh` | `devices/ethernet/mace.cpp` |
 
 ## BSD-3-Clause
 
@@ -48,8 +47,19 @@ rewritten), by a license-provenance scan on 2026-12-27:
   traces of Mac OS 8, NetBSD and Rhapsody DR2 boots.  The provenance, behaviour
   by behaviour, is in `docs/dbdma-cleanroom-provenance.md`.  The old version
   remains in git history.
+- `mac_mace.cc`, `mac_mace.hh`: Copyright (c) 2026 David Sheffield.  A
+  clean-room rewrite (2026-12-29) of the earlier model ported from DingusPPC's
+  `devices/ethernet/mace.cpp`, by a fresh agent that never saw the old code.
+  It was written from AMD's Am79C940 data sheet (publication 16235 Rev. C,
+  from bitsavers), register facts in NetBSD's
+  `sys/arch/macppc/dev/am79c950reg.h` and `am79c950.c` (BSD; David Huang; no
+  code text copied), and black-box runs of the old model (the probe traces
+  are in `difftest/probes/mace/`).  It matches the old model exactly on the
+  recorded Mac OS 8, DR2, Open Firmware and NetBSD traces.  The provenance is
+  in `docs/mace-cleanroom-provenance.md`; the old version remains in git
+  history.
 - `mac_sst1.cc`, `mac_sst1.hh`, `mac_platform.cc`, `dbdma_rtl.hh`,
-  `gc_rtl.hh`, `scsi_rtl.hh`, `dbdma_trace.hh`, `mac/*.py` and the
+  `gc_rtl.hh`, `scsi_rtl.hh`, `dbdma_trace.hh`, `gcdev_trace.hh`, `mac/*.py` and the
   Makefiles: Copyright (c) 2026 David Sheffield, BSD-3-Clause (the text is in `LICENSES/BSD-3-Clause.txt`).
 - `sst1ref` (git submodule, <https://github.com/dsheffie/sst1ref>):
   Copyright (c) 2023-2026 David Sheffield, BSD-3-Clause.

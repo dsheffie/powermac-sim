@@ -1,6 +1,8 @@
-/* SPDX-License-Identifier: GPL-3.0-or-later
- * Derived from DingusPPC, Copyright (C) 2018-26 The DingusPPC Development Team,
- * GPL-3.0-or-later (see THIRD_PARTY.md).  Changes Copyright (c) 2026 David Sheffield. */
+/* SPDX-License-Identifier: BSD-3-Clause
+ * Copyright (c) 2026 David Sheffield */
+/* mac_mace.hh: the AMD Am79C940 MACE Ethernet controller, Grand Central
+ * subdevice 1 of powermac-sim's Power Mac 8600 board.  A clean-room model;
+ * sources and departures in mac_mace.cc and docs/mace-cleanroom-provenance.md. */
 #ifndef __MAC_MACE_HH__
 #define __MAC_MACE_HH__
 
@@ -8,48 +10,27 @@
 #include <functional>
 #include "mac_scsi.hh"   /* mac_dma_dev_t */
 
-/* ppc_iss --mac: the MACE Ethernet controller (Grand Central subdevice 1),
- * DingusPPC's MaceController: registers only, no wire.  It is the device on
- * both Ethernet DMA channels: a transmit completes at once (the frame is
- * dropped), and a receive never does -- an idle network.  DEVIATION from
- * DingusPPC, whose DmaDevice default completes every receive at once with an
- * unchanged buffer: Rhapsody's MaceEnet driver then cycles an endless ring
- * of empty frames, flooding its console with receive-timeout messages.
- *
- * A transmit also completes the frame the way the chip reports it (beyond
- * DingusPPC's stub): XMTFS valid (XMTSV), IR XMTINT (cleared by reading IR),
- * and the transmit channel's DMA request (DBDMA status bit 5, the channel's
- * wait condition: Rhapsody's transmit OUTPUT waits on it, then LOAD_QUADs
- * XMTFS and IR and reports "Tx DMA Error" unless XMTSV is set). */
 class mac_mace_t : public mac_dma_dev_t {
 public:
-  std::function<void()> tx_drq;   /* raise the transmit channel's status bit 5 */
-  int xfer_from(uint8_t *buf, int len) override {
-    (void)buf;
-    (void)len;
-    return 0;
-  }
-  int xfer_to(uint8_t *buf, int len) override {
-    (void)buf;
-    xmt_fs = XMTSV;
-    int_stat |= IR_XMTINT;
-    if(tx_drq) {
-      tx_drq();
-    }
-    return len;
-  }
+  mac_mace_t();
+  /* reg = register number 0..0x1f, 8-bit data */
   uint8_t read(uint8_t reg);
   void write(uint8_t reg, uint8_t v);
+  /* raises the transmit DBDMA channel's device status bit 5 */
+  std::function<void()> tx_drq;
+  /* receive channel: the network is idle, nothing arrives */
+  int xfer_from(uint8_t *buf, int len) override;
+  /* transmit channel: the frame is sent (dropped) at once */
+  int xfer_to(uint8_t *buf, int len) override;
 private:
-  static const uint16_t CHIP_ID = 0x0941;   /* MACE_ID_REV_A2 */
-  static const uint8_t XMTSV = 0x80;       /* XMTFS: transmit status valid */
-  static const uint8_t IR_XMTINT = 0x01;   /* IR: transmit done */
-  uint8_t addr_cfg = 0, addr_ptr = 0;
-  uint8_t xmt_fs = 0, xmt_retry = 0, rcv_fc = 1, rcv_fs = 0;
-  uint8_t biu_ctrl = 0, fifo_ctrl = 0, poll_reg = 0;
-  uint8_t mac_cfg = 0, pls_cc = 0, phy_cc = 0, fifo_fc = 0, missed_pkts = 0;
-  uint64_t phys_addr = 0, log_addr = 0;
-  uint8_t int_stat = 0, int_mask = 0;
+  uint8_t rcvfc;    /* 5: Receive Frame Control */
+  uint8_t imr;      /* 9: Interrupt Mask */
+  uint8_t biucc;    /* 11: BIU Configuration Control */
+  uint8_t fifocc;   /* 12: FIFO Configuration Control */
+  uint8_t maccc;    /* 13: MAC Configuration Control */
+  uint8_t iac;      /* 18: Internal Address Configuration */
+  uint8_t xmtfs;    /* 3: Transmit Frame Status */
+  uint8_t ir;       /* 8: Interrupt Register */
+  int addr_n;       /* PADR / LADRF writes since the last IAC write */
 };
-
 #endif

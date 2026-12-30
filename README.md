@@ -49,7 +49,8 @@ in place: use a copy.
   and was a source for the clean-room `mac_dbdma.cc`.
 - **NetBSD** (<https://www.netbsd.org>): its `ncr53c9x` driver showed how a
   real OS drives the 53C94 (DMA select order, SDTR replies), which several
-  `mac_53c94` and `mac_scsi` fixes follow.
+  `mac_53c94` and `mac_scsi` fixes follow.  David Huang's `am79c950`
+  driver gave the register facts for the clean-room `mac_mace`.
 - **Linux**: the DBDMA status-bit names come from its `asm/dbdma.h` header,
   by way of Kansas's RTL.
 - **DOSBox-X** (<https://dosbox-x.com>): its Voodoo core, which descends from
@@ -57,6 +58,7 @@ in place: use a copy.
   where 3dfx's documents are silent. It was run as a black box; none of its
   code is used.
 - **bitsavers.org** (Al Kossow): the 3dfx SST-1 documents behind `mac_sst1`
-  and `sst1ref`, among many other scanned manuals.
+  and `sst1ref`, and AMD's Am79C940 MACE data sheet behind `mac_mace`, among
+  many other scanned manuals.
 
 `THIRD_PARTY.md` lists exactly which files derive from what.

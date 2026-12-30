@@ -6,3 +6,4 @@ difftest/explore
 difftest/replay_rtl
 difftest/explore_rtl
 __pycache__/
+difftest/gcdev_replay

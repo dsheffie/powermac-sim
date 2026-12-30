@@ -1,0 +1,33 @@
+H shift 4
+W mace 1100 11120 12 84
+W mace 1200 11150 15 1
+W mace 1300 11150 15 1
+D to 1400 40 40
+Q 1500
+W mace 1600 110b0 b 1
+R mace 1700 110b0 b 0
+R mace 1800 11030 3 80
+R mace 1900 11080 8 1
+R mace 1a00 11120 12 84
+W mace 1b00 11150 15 1
+W mace 1c00 11150 15 1
+W mace 1d00 11150 15 1
+W mace 1e00 11150 15 1
+R mace 1f00 11120 12 80
+W mace 2000 11120 12 0
+R mace 2100 11030 3 80
+W mace 2200 11030 3 0
+R mace 2300 11030 3 80
+W mace 2400 11080 8 0
+D to 2500 40 40
+Q 2600
+W mace 2700 11080 8 0
+R mace 2800 11080 8 1
+W mace 2900 110d0 d 3
+R mace 2a00 11080 8 0
+W mace 2b00 11090 9 ff
+D to 2c00 40 40
+Q 2d00
+R mace 2e00 11080 8 1
+R mace 2f00 11080 8 0
+R mace 3000 11090 9 ff
